@@ -14,6 +14,8 @@ namespace Soenneker.Canva.HttpClients;
 /// <inheritdoc cref="ICanvaOpenApiHttpClient" />
 public sealed class CanvaOpenApiHttpClient : ICanvaOpenApiHttpClient
 {
+    private readonly string _httpClientCacheKey = $"{nameof(CanvaOpenApiHttpClient)}:{Guid.NewGuid():N}";
+
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
@@ -27,7 +29,7 @@ public sealed class CanvaOpenApiHttpClient : ICanvaOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(nameof(CanvaOpenApiHttpClient), (config: _config, baseUrl: _config["Canva:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["Canva:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
         {
             var apiKey = state.config.GetStringStrict("Canva:AccessToken");
             string authHeaderName = state.config["Canva:AuthHeaderName"] ?? "Authorization";
@@ -47,11 +49,11 @@ public sealed class CanvaOpenApiHttpClient : ICanvaOpenApiHttpClient
 
     public void Dispose()
     {
-        _httpClientCache.RemoveSync(nameof(CanvaOpenApiHttpClient));
+        _httpClientCache.RemoveSync(_httpClientCacheKey);
     }
 
     public ValueTask DisposeAsync()
     {
-        return _httpClientCache.Remove(nameof(CanvaOpenApiHttpClient));
+        return _httpClientCache.Remove(_httpClientCacheKey);
     }
 }
