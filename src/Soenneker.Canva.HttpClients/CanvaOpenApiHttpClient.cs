@@ -14,12 +14,17 @@ namespace Soenneker.Canva.HttpClients;
 /// <inheritdoc cref="ICanvaOpenApiHttpClient" />
 public sealed class CanvaOpenApiHttpClient : ICanvaOpenApiHttpClient
 {
-    private readonly string _httpClientCacheKey = $"{nameof(CanvaOpenApiHttpClient)}:{Guid.NewGuid():N}";
+    private const string _cacheKeyPrefix = nameof(CanvaOpenApiHttpClient) + ":";
+    private readonly string _httpClientCacheKey = string.Create(_cacheKeyPrefix.Length + 32, Guid.NewGuid(), static (buffer, id) =>
+    {
+        _cacheKeyPrefix.AsSpan().CopyTo(buffer);
+        id.TryFormat(buffer[_cacheKeyPrefix.Length..], out _, "N");
+    });
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
 
-    private const string _prodBaseUrl = "https://api.canva.com/rest";
+    private static readonly Uri _prodBaseAddress = new("https://api.canva.com/rest");
 
     public CanvaOpenApiHttpClient(IHttpClientCache httpClientCache, IConfiguration config)
     {
@@ -29,16 +34,17 @@ public sealed class CanvaOpenApiHttpClient : ICanvaOpenApiHttpClient
 
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
-        return _httpClientCache.Get(_httpClientCacheKey, (config: _config, baseUrl: _config["Canva:ClientBaseUrl"] ?? _prodBaseUrl), static state =>
+        return _httpClientCache.Get(_httpClientCacheKey, _config, static config =>
         {
-            var apiKey = state.config.GetStringStrict("Canva:AccessToken");
-            string authHeaderName = state.config["Canva:AuthHeaderName"] ?? "Authorization";
-            string authHeaderValueTemplate = state.config["Canva:AuthHeaderValueTemplate"] ?? "Bearer {token}";
-            string authHeaderValue = authHeaderValueTemplate.Replace("{token}", apiKey, StringComparison.Ordinal);
+            string? baseUrl = config["Canva:ClientBaseUrl"];
+            var apiKey = config.GetStringStrict("Canva:AccessToken");
+            string authHeaderName = config["Canva:AuthHeaderName"] ?? "Authorization";
+            string? template = config["Canva:AuthHeaderValueTemplate"];
+            string authHeaderValue = template is null ? "Bearer " + apiKey : template.Replace("{token}", apiKey, StringComparison.Ordinal);
 
             return new HttpClientOptions
             {
-                BaseAddress = new Uri(state.baseUrl),
+                BaseAddress = baseUrl is null ? _prodBaseAddress : new Uri(baseUrl),
                 DefaultRequestHeaders = new Dictionary<string, string>
                 {
                     {authHeaderName, authHeaderValue},
