@@ -8,13 +8,14 @@ using Soenneker.Dtos.HttpClientOptions;
 using Soenneker.Extensions.Configuration;
 using Soenneker.Canva.HttpClients.Abstract;
 using Soenneker.Utils.HttpClientCache.Abstract;
+using Soenneker.Utils.HttpClientCache;
 
 namespace Soenneker.Canva.HttpClients;
 
 /// <inheritdoc cref="ICanvaOpenApiHttpClient" />
 public sealed class CanvaOpenApiHttpClient : ICanvaOpenApiHttpClient
 {
-    private readonly string _httpClientCacheKey = CreateCacheKey();
+    private readonly string _httpClientCacheKey = HttpClientCacheKey.Create();
 
     private readonly IHttpClientCache _httpClientCache;
     private readonly IConfiguration _config;
@@ -46,13 +47,6 @@ public sealed class CanvaOpenApiHttpClient : ICanvaOpenApiHttpClient
                 }
             };
         }, cancellationToken);
-    }
-
-    private static string CreateCacheKey()
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        Guid.NewGuid().TryWriteBytes(bytes);
-        return System.Buffers.Text.Base64Url.EncodeToString(bytes);
     }
 
     public void Dispose()
